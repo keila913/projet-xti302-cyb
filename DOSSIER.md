@@ -2,194 +2,125 @@
 
 ## 1. Tableau de conformité
 
-+-----------+--------------------------------------------------+------------------+
-| Exigence  | Réalisation                                     | Vérification     |
-+-----------+--------------------------------------------------+------------------+
-| C1        | Création automatique des comptes                | verifier.sh      |
-| C2        | Mise en place des ACL                           | verifier.sh      |
-| C3        | Configuration sudo                              | verifier.sh      |
-| C4        | Verrouillage du compte root                     | verifier.sh      |
-| S1        | Interdiction SSH pour root                      | verifier.sh      |
-| S2        | Désactivation des mots de passe SSH             | verifier.sh      |
-| S3        | Restriction SSH au groupe acces_ssh             | verifier.sh      |
-| S4        | Limitation des tentatives SSH                   | verifier.sh      |
-| S5        | Validation de la configuration SSH              | verifier.sh      |
-| J1        | Protection Fail2ban                             | verifier.sh      |
-| J2        | Pare-feu nftables                               | verifier.sh      |
-| J3        | Journalisation persistante                      | verifier.sh      |
-| J4        | Analyse des journaux SSH                        | verifier.sh      |
-| B1        | Sauvegarde automatisée                          | verifier.sh      |
-| B2        | Planification avec cron                         | verifier.sh      |
-| B3        | Protection du répertoire de sauvegarde          | verifier.sh      |
-| B4        | Procédure de restauration testée                | verifier.sh      |
-| D1        | Mises à jour automatiques                       | verifier.sh      |
-| D2        | Vérification des services réseau                | verifier.sh      |
-| D3        | Vérification SUID et world-writable             | verifier.sh      |
-+-----------+--------------------------------------------------+------------------+
+| Exigence | Ce que nous avons réalisé | Vérification |
+|-----------|--------------------------|--------------|
+| C1 | Création automatique des utilisateurs et groupes à partir de comptes.csv | verifier.sh |
+| C2 | Création des répertoires et configuration des ACL | verifier.sh |
+| C3 | Configuration des droits sudo pour admins et support | verifier.sh |
+| C4 | Verrouillage du compte root et sécurisation des répertoires personnels | verifier.sh |
+| S1 | Interdiction de connexion SSH pour root | verifier.sh |
+| S2 | Connexion SSH par mot de passe désactivée | verifier.sh |
+| S3 | Accès SSH limité au groupe acces_ssh | verifier.sh |
+| S4 | Limitation des tentatives de connexion SSH | verifier.sh |
+| S5 | Vérification de la configuration SSH avec sshd -t | verifier.sh |
+| J1 | Protection SSH avec Fail2ban | verifier.sh |
+| J2 | Pare-feu nftables configuré | verifier.sh |
+| J3 | Journalisation persistante activée | verifier.sh |
+| J4 | Analyse automatique des journaux SSH | verifier.sh |
+| B1 | Sauvegarde des répertoires /srv et /etc | verifier.sh |
+| B2 | Planification automatique des sauvegardes avec cron | verifier.sh |
+| B3 | Protection du dossier de sauvegarde | verifier.sh |
+| B4 | Test de restauration effectué | verifier.sh |
+| D1 | Activation des mises à jour automatiques | verifier.sh |
+| D2 | Vérification des services réseau ouverts | verifier.sh |
+| D3 | Vérification des fichiers SUID et world writable | verifier.sh |
 
 ## 2. Choix techniques
 
-### 2.1 Utilisation de Debian
+### Debian
 
-Le système Debian a été choisi car il s'agit d'une distribution Linux reconnue pour sa stabilité et sa fiabilité. Elle est couramment utilisée dans les environnements serveurs professionnels et bénéficie d'un suivi de sécurité régulier. Son fonctionnement sobre en ressources en fait également un bon choix pour une machine virtuelle.
+Nous avons choisi Debian 13 car il s'agit d'une distribution Linux stable, largement utilisée dans les environnements serveurs et bien documentée. Elle correspond parfaitement aux besoins du projet.
 
-### 2.2 Utilisation du protocole SSH
+### SSH
 
-SSH permet d'administrer un serveur à distance de manière sécurisée grâce au chiffrement des communications. Afin de renforcer sa sécurité, plusieurs mesures ont été appliquées dans le cadre du projet :
+Le protocole SSH permet l'administration distante du serveur de manière sécurisée. Afin de renforcer la sécurité, nous avons interdit les connexions root, limité les utilisateurs autorisés et désactivé l'authentification par mot de passe.
 
-- interdiction de connexion du compte root ;
-- désactivation de l'authentification par mot de passe ;
-- limitation de l'accès au groupe acces_ssh ;
-- réduction du nombre de tentatives de connexion autorisées.
+### ACL
 
-Ces mesures permettent de réduire fortement les risques de compromission du serveur.
+Les ACL nous ont permis de gérer les droits d'accès de façon plus précise que les permissions Linux classiques. Grâce à elles, chaque groupe dispose uniquement des droits nécessaires à son activité.
 
-### 2.3 Utilisation des ACL
+### Fail2ban
 
-Les ACL ont été mises en place afin de gérer les droits d'accès de façon plus précise que les permissions Linux classiques. Grâce aux ACL, plusieurs groupes peuvent disposer de permissions différentes sur un même dossier.
+Fail2ban a été mis en place afin de protéger le service SSH contre les attaques par force brute. Après plusieurs tentatives échouées, l'adresse IP de l'attaquant est automatiquement bloquée.
 
-Dans le projet :
+### nftables
 
-- le groupe dev dispose des droits complets ;
-- le groupe design dispose d'un accès en lecture ;
-- les autres groupes ne disposent pas d'accès aux ressources protégées.
+Le pare-feu nftables filtre les connexions réseau afin de limiter l'exposition du serveur. Seules les connexions nécessaires sont autorisées.
 
-Cette approche répond aux besoins d'une organisation où plusieurs équipes utilisent les mêmes ressources.
+### Sauvegardes
 
-### 2.4 Utilisation de Fail2ban
+Les sauvegardes ont été automatisées afin de limiter les conséquences d'une erreur humaine ou d'un incident technique. Nous avons choisi d'utiliser rsync car il permet de conserver les droits et les ACL tout en évitant les copies inutiles.
 
-Fail2ban est un outil chargé de surveiller les journaux système afin de détecter les tentatives de connexion répétées et infructueuses. Lorsqu'un seuil défini est dépassé, l'adresse IP de l'attaquant est automatiquement bloquée pendant une durée déterminée.
+## 3. Défense contre les attaques
 
-Cette solution constitue une protection efficace contre les attaques automatisées de type force brute visant le service SSH.
+### Attaque par force brute SSH
 
-### 2.5 Utilisation de nftables
+Une attaque par force brute consiste à essayer un grand nombre de mots de passe jusqu'à trouver le bon.
 
-nftables remplit le rôle de pare-feu sur le serveur. Son objectif est de filtrer les communications réseau afin de limiter l'exposition du système.
+Pour nous protéger contre ce type d'attaque, nous avons configuré Fail2ban et limité les tentatives de connexion autorisées. Une adresse IP effectuant trop d'échecs est automatiquement bloquée.
 
-La configuration retenue permet :
+### Vol de mot de passe
 
-- l'autorisation des communications nécessaires ;
-- le maintien des connexions déjà établies ;
-- la réduction de la surface d'attaque du serveur.
+Si le mot de passe d'un utilisateur est compromis, un attaquant peut tenter d'accéder au serveur.
 
-Cette mesure constitue une protection complémentaire aux autres mécanismes de sécurité.
+Pour limiter ce risque, nous avons désactivé l'authentification par mot de passe sur SSH et réservé l'accès à un groupe spécifique d'utilisateurs.
 
-### 2.6 Sauvegardes
+### Utilisateur curieux
 
-La sauvegarde des données est indispensable afin de garantir la continuité de service et la récupération des informations importantes en cas d'incident.
+Un utilisateur peut essayer d'accéder à des fichiers qui ne lui sont pas destinés.
 
-Le script sauvegarde.sh permet de réaliser automatiquement une copie des données importantes du serveur. Les sauvegardes sont stockées dans un répertoire dédié et leur exécution est automatisée grâce à cron.
+Les ACL mises en place empêchent ce comportement en limitant précisément les droits accordés à chaque groupe.
 
-Cette solution permet de limiter les conséquences d'une erreur humaine ou d'une corruption de données.
+### Compte compromis
 
-## 3. Défense contre les menaces
+Si un compte utilisateur est compromis, l'attaquant ne doit pas pouvoir obtenir immédiatement tous les privilèges du système.
 
-### 3.1 Attaque par force brute SSH
+La séparation des utilisateurs en groupes et les restrictions sudo permettent de limiter l'impact d'une compromission.
 
-Une attaque par force brute consiste à essayer automatiquement un très grand nombre de mots de passe afin d'obtenir un accès au serveur.
+### Suppression accidentelle de données
 
-Pour limiter ce risque :
+Une erreur humaine peut entraîner la suppression ou la modification de fichiers importants.
 
-- le nombre de tentatives de connexion a été limité ;
-- Fail2ban surveille les échecs d'authentification ;
-- les adresses IP suspectes sont temporairement bloquées.
+Afin de réduire ce risque, nous avons mis en place des sauvegardes automatiques ainsi qu'une procédure de restauration testée pendant le projet.
 
-Ces mécanismes ralentissent fortement les attaques automatisées.
+### Limites de la solution
 
-### 3.2 Vol de mot de passe
-
-Le vol de mot de passe représente une menace importante pour les systèmes informatiques.
-
-Afin de réduire les risques :
-
-- le compte root ne peut pas se connecter à distance ;
-- l'accès SSH est restreint ;
-- seuls certains utilisateurs sont autorisés à utiliser les services d'administration.
-
-La compromission d'un compte utilisateur n'entraîne donc pas automatiquement la compromission complète du serveur.
-
-### 3.3 Utilisateur curieux
-
-Dans une organisation, certains utilisateurs peuvent essayer d'accéder à des données qui ne les concernent pas.
-
-Les ACL mises en place permettent de limiter les accès aux seules ressources nécessaires pour chaque groupe d'utilisateurs. Les répertoires personnels ont également été sécurisés afin d'empêcher leur consultation par d'autres utilisateurs.
-
-### 3.4 Compte compromis
-
-Lorsqu'un compte utilisateur est compromis, l'objectif est d'empêcher l'attaquant d'étendre facilement ses privilèges.
-
-Pour cela :
-
-- les utilisateurs sont répartis dans différents groupes ;
-- les privilèges administrateur sont limités ;
-- le compte support ne dispose que des autorisations strictement nécessaires.
-
-Cette séparation des responsabilités permet de limiter les conséquences d'une compromission.
-
-### 3.5 Suppression accidentelle de données
-
-Une erreur humaine peut conduire à la suppression involontaire d'informations importantes.
-
-Afin de répondre à ce risque :
-
-- des sauvegardes régulières sont réalisées ;
-- une procédure de restauration a été testée ;
-- un fichier de test a été restauré avec succès afin de valider la méthode.
-
-### 3.6 Limites de la solution
-
-Malgré les protections mises en place, certaines menaces restent hors du périmètre du projet :
-
-- attaques physiques sur la machine ;
-- compromission de l'hyperviseur ;
-- vulnérabilités non encore connues ;
-- destruction ou chiffrement des sauvegardes ;
-- erreurs de configuration futures.
-
-La sécurité mise en place améliore significativement la protection du serveur, mais ne permet pas d'éliminer totalement tous les risques.
+Cette configuration améliore la sécurité du serveur mais ne couvre pas tous les risques. Par exemple, elle ne protège pas contre les attaques physiques sur la machine, les vulnérabilités inconnues ou la compromission de l'hyperviseur.
 
 ## 4. Procédure de restauration d'une sauvegarde
 
-La restauration des données constitue une étape essentielle du projet. Elle permet de vérifier que les sauvegardes réalisées sont exploitables et que les informations peuvent être récupérées correctement en cas de problème.
+La restauration a été testée pendant le projet afin de vérifier que les données sauvegardées peuvent être récupérées correctement.
 
-### Étape 1 : Vérification des sauvegardes
+Étape 1 : vérifier la présence des sauvegardes.
 
-Lister les sauvegardes disponibles :
+Commande :
 
-ls -R /backup
+sudo ls -R /backup
 
-Cette étape permet d'identifier les différentes versions disponibles.
-
-### Étape 2 : Sélection de la sauvegarde
-
-Choisir le répertoire correspondant à la date souhaitée.
+Étape 2 : identifier la version à restaurer.
 
 Exemple :
 
 /backup/2026-10-22
 
-### Étape 3 : Restauration du fichier
+Étape 3 : restaurer le fichier souhaité.
 
-Restaurer le fichier :
+Commande :
 
 sudo cp /backup/2026-10-22/srv/projets/test.txt /srv/projets/
 
-### Étape 4 : Vérification
+Étape 4 : vérifier la restauration.
 
-Contrôler le contenu du fichier restauré :
+Commande :
 
 cat /srv/projets/test.txt
 
-Le contenu attendu est :
-
-test sauvegarde
-
-Le test réalisé durant le projet a permis de confirmer que la stratégie de sauvegarde fonctionne correctement et permet la récupération des données.
+Le test réalisé a confirmé que les données étaient correctement restaurées à partir de la sauvegarde.
 
 ## 5. Conclusion
 
-Ce projet a permis de mettre en œuvre l'ensemble des étapes nécessaires à l'administration et à la sécurisation d'un serveur Debian. Les utilisateurs et groupes ont été créés, les permissions ont été configurées à l'aide des ACL, les accès distants ont été sécurisés grâce à SSH, et plusieurs mécanismes de protection tels que Fail2ban et nftables ont été déployés.
+Ce projet nous a permis de mettre en pratique les notions vues dans le module XTI302-CYB. Nous avons configuré et sécurisé un serveur Debian en mettant en place la gestion des utilisateurs, les ACL, les accès SSH, Fail2ban, nftables ainsi qu'un système de sauvegarde automatisé.
 
-La journalisation persistante, les mises à jour automatiques ainsi que les sauvegardes planifiées contribuent également à améliorer la sécurité et la maintenabilité du système. Enfin, les différents scripts développés permettent d'automatiser l'installation, la création des comptes, les sauvegardes, l'analyse des journaux et les vérifications de conformité.
+Nous avons également développé plusieurs scripts permettant d'automatiser l'installation, la création des comptes, l'analyse des journaux, les sauvegardes et la vérification de conformité du système.
 
-L'ensemble des fonctionnalités a été testé et validé au cours du projet.
+Enfin, les différents tests réalisés ont permis de valider le bon fonctionnement de l'ensemble de la configuration.
